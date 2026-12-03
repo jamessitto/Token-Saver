@@ -2,7 +2,7 @@
   "name": "token-saver",
   "displayName": "Token Saver",
   "description": "Claude Code token saving: Cache Life Extender pings (40k-100k context), idle auto-compact (>100k), live session context and cost split, usage and savings dashboard.",
-  "version": "0.9.2",
+  "version": "0.9.3",
   "publisher": "local",
   "icon": "media/icon.png",
   "license": "MIT",
