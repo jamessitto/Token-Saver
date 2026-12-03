@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <!-- bolt ledges stick out past the coin so the zigzag stays visible; simplified for 32-48 px: three big shapes (shield, bolt, coin), wide dark gaps, no fine detail -->
+  <rect x="4" y="4" width="248" height="248" rx="56" fill="#1c1d20"/>
+  <path d="M128 26 L218 56 V118 C218 178 180 214 128 236 C76 214 38 178 38 118 V56 Z" fill="#A55CFF"/>
+  <path d="M196 12 L50 150 H118 L58 246 L206 104 H138 Z" fill="#FFB12E" stroke="#1c1d20" stroke-width="11" stroke-linejoin="round" paint-order="stroke"/>
+  <circle cx="128" cy="126" r="33" fill="#26E07F" stroke="#1c1d20" stroke-width="11" paint-order="stroke"/>
+  <circle cx="128" cy="126" r="19" fill="none" stroke="#0E7A43" stroke-width="7"/>
+</svg>
