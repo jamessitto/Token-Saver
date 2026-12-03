@@ -1,0 +1,14 @@
+Token Saver
+Copyright 2026 the Token Saver authors.
+
+This product includes work derived from:
+
+- CacheWarden (https://github.com/Efs-O/CacheWarden), Apache License 2.0: idea of bounded keep-alive
+  pings per session. No code kept (its headless fork ping re-wrote the cache instead of reading it,
+  so pings are now typed into the chat).
+
+- ReRead (https://github.com/tecyfyai/reread), MIT License: idea of the status-bar cache countdown
+  and per-session cost split. No code copied.
+
+- Claude Code Usage (growthjack.claude-code-usage), MIT License: per-response usage deduplication
+  approach and model price table (lib/pricing.js values derived from its Bedrock table / 1.1).

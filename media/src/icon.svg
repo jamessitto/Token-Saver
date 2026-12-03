@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1a3a57"/><stop offset="1" stop-color="#0f2537"/></linearGradient>
+    <linearGradient id="sh" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f5913e"/><stop offset="1" stop-color="#df6919"/></linearGradient>
+  </defs>
+  <rect x="8" y="8" width="240" height="240" rx="52" fill="url(#bg)"/>
+  <!-- shield: the extension guards the prompt cache -->
+  <path d="M128 34 L204 62 V122 C204 170 172 204 128 224 C84 204 52 170 52 122 V62 Z" fill="url(#sh)" stroke="#ffb07a" stroke-width="4" stroke-linejoin="round"/>
+  <!-- token coin ring -->
+  <circle cx="128" cy="124" r="52" fill="#0f2537"/>
+  <circle cx="128" cy="124" r="52" fill="none" stroke="#ebebeb" stroke-width="7" stroke-dasharray="232 95" stroke-linecap="round" transform="rotate(-60 128 124)"/>
+  <!-- bolt: a ping keeps it charged -->
+  <path d="M138 82 L104 132 H127 L117 168 L154 114 H131 Z" fill="#ffffff" stroke="#ffffff" stroke-width="4" stroke-linejoin="round"/>
+</svg>

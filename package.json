@@ -1,0 +1,155 @@
+{
+  "name": "token-saver",
+  "displayName": "Token Saver",
+  "description": "Claude Code token saving: Cache Life Extender pings (40k-100k context), idle auto-compact (>100k), live session context and cost split, usage and savings dashboard.",
+  "version": "0.9.0",
+  "publisher": "local",
+  "icon": "media/icon.png",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "main": "./extension.js",
+  "activationEvents": [
+    "onStartupFinished",
+    "onUri"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "tokenSaver.openDashboard",
+        "title": "Token Saver: Open dashboard"
+      },
+      {
+        "command": "tokenSaver.stopPings",
+        "title": "Token Saver: Stop pings / cancel auto-compact (current session)"
+      },
+      {
+        "command": "tokenSaver.resumePings",
+        "title": "Token Saver: Resume pings / auto-compact (current session)"
+      },
+      {
+        "command": "tokenSaver.compactNow",
+        "title": "Token Saver: Compact current session now"
+      },
+      {
+        "command": "tokenSaver.togglePause",
+        "title": "Token Saver: Pause / resume in this window"
+      }
+    ],
+    "configuration": {
+      "title": "Token Saver",
+      "properties": {
+        "tokenSaver.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Run Cache Life Extender and auto-compact."
+        },
+        "tokenSaver.extendAbove": {
+          "type": "number",
+          "default": 50000,
+          "description": "Context tokens from which an idle session gets keep-alive pings (extend tier)."
+        },
+        "tokenSaver.extendPings": {
+          "type": "number",
+          "default": 3,
+          "minimum": 0,
+          "maximum": 8,
+          "description": "Pings in the extend tier (extendAbove..hybridAbove), each about 4 min of warm cache. 0 = no pings."
+        },
+        "tokenSaver.hybridAbove": {
+          "type": "number",
+          "default": 80000,
+          "description": "Context tokens from which an idle session gets hybridPings pings, then an auto-compact if you are still away (hybrid tier 1)."
+        },
+        "tokenSaver.hybridPings": {
+          "type": "number",
+          "default": 1,
+          "minimum": 0,
+          "maximum": 8,
+          "description": "Pings before auto-compact in hybrid tier 1. 0 = auto-compact at once."
+        },
+        "tokenSaver.hybrid2Above": {
+          "type": "number",
+          "default": 0,
+          "description": "Optional hybrid tier 2 from this context to compactAbove, with hybrid2Pings pings before auto-compact. 0 = off."
+        },
+        "tokenSaver.hybrid2Pings": {
+          "type": "number",
+          "default": 1,
+          "minimum": 0,
+          "maximum": 8,
+          "description": "Pings before auto-compact in hybrid tier 2. 0 = auto-compact at once."
+        },
+        "tokenSaver.compactAbove": {
+          "type": "number",
+          "default": 150000,
+          "description": "Context tokens from which an idle session is auto-compacted right away."
+        },
+        "tokenSaver.maxPings": {
+          "type": "number",
+          "default": 8,
+          "minimum": 1,
+          "maximum": 8,
+          "description": "Hard cap on pings per idle period, counted from the transcript across all VS Code windows."
+        },
+        "tokenSaver.awayMinutes": {
+          "type": "number",
+          "default": 15,
+          "minimum": 1,
+          "description": "No ping when the PC had no keyboard/mouse input for this many minutes."
+        },
+        "tokenSaver.windowsNotifications": {
+          "type": "boolean",
+          "default": true,
+          "description": "Also show ping and compaction notices as Windows notifications."
+        },
+        "tokenSaver.leadSeconds": {
+          "type": "number",
+          "default": 240,
+          "minimum": 120,
+          "maximum": 280,
+          "description": "Seconds after the last request (or ping) before acting. The cache lives 300 s."
+        },
+        "tokenSaver.warnSeconds": {
+          "type": "number",
+          "default": 30,
+          "minimum": 5,
+          "maximum": 90,
+          "description": "Countdown notification before an auto-compact."
+        },
+        "tokenSaver.python": {
+          "type": "string",
+          "default": "python",
+          "description": "Python used to run the bundled idle-compact-cdp.py, which types pings and /compact into the VS Code chat (needs \"remote-debugging-port\" in ~/.vscode/argv.json)."
+        },
+        "tokenSaver.compactHistory": {
+          "type": "string",
+          "default": "~/.claude/hooks/idle-compact-history.jsonl",
+          "description": "Where compactions are logged (shared with the old idle-compact dashboard)."
+        },
+        "tokenSaver.prices": {
+          "type": "object",
+          "default": {},
+          "description": "Price overrides, $ per 1M tokens: { \"model-id\": { \"in\", \"out\", \"w5m\", \"w1h\", \"read\" } }."
+        },
+        "tokenSaver.ponytailResults": {
+          "type": "string",
+          "default": "~/.claude/token-saver/ponytail-eval.json",
+          "description": "Ponytail A/B evaluation results (summary.output_reduction)."
+        },
+        "tokenSaver.ponytailAssumedReduction": {
+          "type": "number",
+          "default": 20,
+          "description": "Estimated Ponytail output reduction (%), applied to the output of coding sessions (Claude edited files) since install."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "test": "node --test test/"
+  }
+}

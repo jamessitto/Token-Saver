@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src {{csp}} 'unsafe-inline'; script-src {{csp}};">
+<title>Token Saver</title>
+<style>
+/* Color is data: chrome stays monochrome, hue only on marks. Order and hues picked by the user (0.9): s4 Input (blue), s2 Cache Miss (red),
+   s3 Cache Miss 1h (deep red), s1 Cache Hit (golden), s5 Output (purple), sv savings #51D08A, hr = s1. validate_palette: dark passes CVD and
+   normal-vision checks (lighter than the band by choice; deep red WARN on contrast, relieved by legends + tables); light passes all. */
+:root{--surface:#1a1a19;--card:#222220;--card2:#2a2a27;--line:#34342f;--txt:#f0efec;--txt2:#c3c2b7;--mut:#8f8e86;
+  --s1:#e6c35c;--s2:#e8706b;--s3:#a03a42;--s4:#6aa8f0;--s5:#b785e6;--sv:#51d08a;--warm:#51d08a;--mid:#e6c35c;--low:#f0883e;--hr:var(--s1);--good:#7cc46a;--bad:#ef8a78;--r:10px}
+body.vscode-light:not(.t-dark),body.t-light{color-scheme:light;--surface:#fcfcfb;--card:#f4f4f1;--card2:#ebebe6;--line:#dcdcd6;--txt:#1b1b19;--txt2:#52514e;--mut:#75746e;
+  --s1:#b08410;--s2:#d65a4f;--s3:#8e2a2e;--s4:#2f6fcc;--s5:#8168be;--sv:#2f9e62;--hr:var(--s1);--good:#2e7d32;--bad:#c0392b;--warm:#2e7d32;--mid:#a07a00;--low:#c25e00}
+*{box-sizing:border-box}
+body{color-scheme:dark;--svs:var(--sv);margin:0;background:var(--surface);color:var(--txt);font:13px/1.5 var(--vscode-font-family,Segoe UI,sans-serif);padding:0 20px 48px}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--txt);outline-offset:2px}
+h1{font-size:17px;font-weight:650;margin:0;letter-spacing:-.01em}
+h2{font-size:14px;font-weight:600;color:var(--txt);margin:28px 0 10px}
+.sub{color:var(--mut);font-size:12px}
+.hidden{display:none!important}
+
+/* header: brand only; session group + refresh + gear live in the sticky tabs row */
+.top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:14px 0 8px}
+.brand{display:flex;align-items:baseline;gap:10px;margin-right:auto}
+.grp{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:var(--card)}
+.grp button{background:none;border:0;padding:6px 12px;cursor:pointer;display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
+.grp button+button{border-left:1px solid var(--line)}
+.grp button:hover,.ibtn:hover,.btn:hover{background:var(--card2)}
+.grp button:disabled{opacity:.55;cursor:default;background:none}
+.grp button.on{background:var(--txt);color:var(--surface);font-weight:600}
+.grp .nx{display:inline-flex;align-items:center;padding:0 4px 0 10px;color:var(--mut);font-size:12px;border-left:1px solid var(--line)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--mut);flex:none}.dot.warm{background:var(--good)}.dot.cold{background:var(--bad)}
+.ibtn{background:var(--card);border:1px solid var(--line);border-radius:9px;width:34px;height:32px;cursor:pointer;font-size:15px;line-height:1;display:inline-grid;place-items:center;color:var(--txt2)}.ibtn:hover{color:var(--txt)}
+.ibtn.on{background:var(--txt);color:var(--surface)}
+.btn{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 12px;cursor:pointer}
+.btn.pri{background:var(--txt);color:var(--surface);border-color:var(--txt);font-weight:600}.btn.pri:hover{opacity:.9}
+.btn:disabled{opacity:.45;cursor:default}
+
+/* sticky folder tabs: the active tab opens onto the period band below it; tools stay right in the same row */
+.sticky{position:sticky;top:0;z-index:5;background:var(--surface);margin:0 -20px;padding:0 20px}
+.tabrow{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap;border-bottom:1px solid var(--line)}
+.tabs{display:flex;gap:4px;margin-bottom:-1px}
+.tabs button{background:none;border:1px solid transparent;border-radius:9px 9px 0 0;color:var(--mut);padding:9px 18px 8px;cursor:pointer;font-size:14px;font-weight:600}
+.tabs button:hover{color:var(--txt);background:var(--card)}
+.tabs button.on{color:var(--txt);background:var(--card);border-color:var(--line);border-bottom-color:var(--card);box-shadow:inset 0 2px 0 var(--txt)}
+.tools{margin-left:auto;display:flex;gap:8px;align-items:center;padding:6px 0}
+.pbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:9px 20px;margin:0 -20px;background:var(--card);border-bottom:1px solid var(--line);position:relative;transition:opacity .15s}
+.pbar .seg,.pbar .crange{background:var(--surface)}
+.pbar.off{opacity:.4;pointer-events:none}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:var(--card)}
+.seg button{background:none;border:0;border-right:1px solid var(--line);color:var(--txt2);padding:5px 11px;cursor:pointer;white-space:nowrap}
+.seg button:last-child{border-right:0}.seg button:hover{background:var(--card2);color:var(--txt)}
+.seg button.on{background:var(--txt);color:var(--surface);font-weight:600}
+.seg button.on.pick{cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}
+.seg button.chev{background:var(--txt);color:var(--surface);padding:5px 8px;font-weight:700;border-right-color:var(--surface)}
+.seg button.chev:disabled{opacity:.35;cursor:default}
+.seg.sm button{padding:3px 9px;font-size:12px}
+.chip{background:none;border:1px dashed var(--line);border-radius:9px;color:var(--txt2);padding:4px 10px;cursor:pointer;font-size:12px}.chip:hover{color:var(--txt);border-color:var(--mut)}
+.crange{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);border-radius:9px;background:var(--card);padding:2px 8px;font-size:12px}
+.crange input{background:none;border:0;padding:2px 0;width:112px;font-size:12px;color-scheme:light dark}
+.crange span{color:var(--mut)}
+#rangeLabel{color:var(--mut);font-size:12px}
+
+#view{padding-top:16px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;text-align:center}
+.tile .l{color:var(--txt2);font-size:12px}.tile .v{font-size:24px;font-weight:650;margin-top:2px;letter-spacing:-.01em}.tile .s{color:var(--mut);font-size:11px;margin-top:2px}
+.pos{color:var(--good)}.neg{color:var(--bad)}.mut{color:var(--mut)}
+.chart{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:12px;position:relative}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--txt2);margin:6px 2px 0}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.rhead{display:flex;justify-content:space-between;align-items:baseline;gap:6px 14px;flex-wrap:wrap;margin:14px 2px 0;font-size:12px}.rhead .legend{margin:0}
+.tip{position:fixed;pointer-events:none;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:12px;box-shadow:0 6px 18px #0005;display:none;z-index:9;min-width:180px}
+.tip .r{display:flex;justify-content:space-between;gap:14px}
+table{width:100%;border-collapse:separate;border-spacing:0;background:var(--card);border:1px solid var(--line);border-radius:var(--r)}
+tr:first-child>:first-child{border-top-left-radius:var(--r)}tr:first-child>:last-child{border-top-right-radius:var(--r)}
+tr:last-child>:first-child{border-bottom-left-radius:var(--r)}tr:last-child>:last-child{border-bottom-right-radius:var(--r)}
+th,td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+tr:last-child>td{border-bottom:0}
+th{color:var(--mut);font-weight:500;font-size:12px;cursor:default}th.sort{cursor:pointer}th.sort:hover{color:var(--txt)}
+th.l,td.l{text-align:left}td.t{max-width:340px;overflow:hidden;text-overflow:ellipsis}
+/* long tables scroll inside their box with the header row pinned */
+.wide{overflow:auto;max-height:70vh}.wide th{position:sticky;top:0;z-index:1;background:var(--card)}
+td.w{white-space:normal;width:100%;min-width:160px}.clamp2{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.share{display:inline-block;height:8px;border-radius:2px;background:var(--txt2);vertical-align:middle;margin-right:6px}
+.hbar{display:flex;height:16px;gap:0;border-radius:5px;overflow:hidden;margin:8px 0}
+.note{color:var(--mut);font-size:12px;max-width:860px;margin-top:8px}
+.badge{display:inline-block;font-size:10px;padding:1px 6px;border-radius:8px;border:1px solid var(--line);color:var(--txt2);margin-left:6px;vertical-align:2px}
+.chart+.chart{margin-top:10px}.chart svg path.ln{fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
+.chead{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:8px}
+.ctitle{font-weight:600;font-size:13px}.small{font-size:12px}.ctl{display:flex;gap:8px;flex-wrap:wrap}
+.chart svg{display:block;overflow:visible}.ax{fill:var(--mut);font-size:11px;font-variant-numeric:tabular-nums}
+td,.tile .v,.tip,.stp input{font-variant-numeric:tabular-nums}
+.hat{background:repeating-linear-gradient(45deg,var(--sv) 0 2px,transparent 2px 4px);border:1px solid var(--sv)}
+.sbar{display:flex;gap:0;min-width:200px}.sg{min-width:0}.sg i{display:block;height:12px;border-radius:3px}
+.sg i{border-radius:0}.sg:first-child i{border-radius:6px 0 0 6px}.sg:last-child i{border-radius:0 6px 6px 0}.sg:only-child i{border-radius:6px}
+.sg span{display:block;font-size:10px;line-height:1.25;color:var(--txt2);margin-top:3px;overflow:hidden;white-space:nowrap;text-align:center}
+tr[data-i]:hover td{background:#8882}td .sbar{margin:2px 0}
+
+/* threshold editor: a context ladder + one row per tier with steppers */
+.tier{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;max-width:860px}
+.ladder{position:relative;height:30px;display:flex;border-radius:7px;overflow:hidden;gap:0}
+.ladder div{min-width:0;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;color:#111;white-space:nowrap;overflow:hidden;padding:0 4px}
+.ticks{position:relative;height:18px;margin-bottom:10px}
+.ticks span{position:absolute;transform:translateX(-50%);font-size:11px;color:var(--mut);top:2px;font-variant-numeric:tabular-nums}
+.trows{display:grid;grid-template-columns:minmax(160px,1.2fr) auto auto minmax(120px,1fr);gap:8px 14px;align-items:center}
+.trows .nm{display:flex;align-items:center;gap:8px;font-weight:600}.trows .nm small{font-weight:400;color:var(--mut)}
+.trows .lb{color:var(--txt2);font-size:12px;display:flex;align-items:center;gap:8px}
+.trows .hint{color:var(--mut);font-size:12px}
+.trows .dis{opacity:.4}
+.stp{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:8px;background:var(--surface);overflow:hidden}
+.stp button{background:none;border:0;width:26px;height:28px;cursor:pointer;color:var(--txt2);font-size:15px}.stp button:hover{background:var(--card2);color:var(--txt)}
+.stp button:disabled{opacity:.3;cursor:default}
+.stp input{width:54px;text-align:center;border:0;background:none;padding:4px 0}
+.tog{display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-weight:600}
+.terr{color:var(--bad);font-size:12px;margin-top:8px}
+.form{display:grid;grid-template-columns:240px 160px;gap:8px 12px;align-items:center;max-width:480px}
+input[type=number],select{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:5px 7px}
+.ctrls{display:flex;gap:16px;flex-wrap:wrap;align-items:center;margin:14px 0}
+.ctrls label{display:inline-flex;gap:6px;align-items:center;color:var(--txt2)}
+.cmp td.chg{background:color-mix(in srgb,var(--s5) 18%,transparent);font-weight:600}
+.cmp tr.sec td{color:var(--mut);font-size:11px;padding-top:12px;text-align:left;font-weight:600}
+.cmp td.ind{padding-left:24px}
+/* session pills: one per active session; click opens the session menu */
+.pills{display:flex;gap:6px;flex-wrap:wrap}
+.pill{display:inline-flex;align-items:center;gap:7px;background:var(--card);border:1px solid var(--line);border-radius:9px;padding:5px 10px;cursor:pointer;white-space:nowrap;max-width:380px}
+.pill:hover{background:var(--card2)}.pill .tx{overflow:hidden;text-overflow:ellipsis}.pill .cv{color:var(--mut);font-size:10px}
+.pill.cur{border-color:var(--mut)}.pill.fin{opacity:.6}.pill.fin .tx{color:var(--txt2)}
+.pill[aria-expanded=true]{background:var(--txt);color:var(--surface)}.pill[aria-expanded=true] .cv{color:var(--surface)}
+.dot.high{background:var(--warm)}.dot.mid{background:var(--mid)}.dot.low{background:var(--low);animation:blink 1s steps(2,start) infinite}.dot.cold{background:var(--bad)}
+@keyframes blink{to{visibility:hidden}}
+.menu{position:fixed;z-index:20;background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 28px #0006;padding:6px;min-width:260px;max-width:360px}
+.menu .mh{padding:6px 10px 8px;border-bottom:1px solid var(--line);margin-bottom:4px}.menu .mh b{display:block;white-space:normal}.menu .mh span{color:var(--mut);font-size:12px;white-space:normal;display:block}
+.menu button{display:flex;width:100%;align-items:center;gap:8px;background:none;border:0;border-radius:6px;padding:7px 10px;cursor:pointer;text-align:left}
+.menu button:hover:not(:disabled),.menu button:focus-visible{background:var(--card2)}.menu button:disabled{opacity:.4;cursor:default}
+.menu button .ck{width:14px;text-align:center}.menu button small{margin-left:auto;color:var(--mut)}
+.menu hr{border:0;border-top:1px solid var(--line);margin:4px 0}
+/* in-page date / week / month / year picker (showPicker() is blocked in VS Code's cross-origin webview iframe) */
+.pop{position:fixed;z-index:20;background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 28px #0006;padding:10px;width:max-content}
+.pop .ph{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px;font-weight:600}
+.pop .ph button{background:none;border:1px solid var(--line);border-radius:7px;width:28px;height:26px;cursor:pointer}
+.pop .pg{display:grid;gap:2px}.pop .pg button,.pop .pg span{min-width:32px;height:30px;border:0;border-radius:6px;background:none;cursor:pointer;font-variant-numeric:tabular-nums}
+.pop .pg span{color:var(--mut);font-size:11px;display:grid;place-items:center;cursor:default}
+.pop .pg button:hover:not(:disabled),.pop .pg button:focus-visible{background:var(--card2)}.pop .pg button:disabled{opacity:.3;cursor:default}
+.pop .pg button.out{color:var(--mut)}.pop .pg button.sel{background:var(--txt);color:var(--surface);font-weight:600}
+.pop .pg.wk button.wn{color:var(--mut);font-size:11px}.pop .pg.mo button{min-width:64px}
+/* Sessions table: the title column takes the free width; the cost split hides on narrow windows */
+.sess td.w{min-width:180px}.sess .csplit{min-width:200px;width:28%}
+.ibtn.sm{width:28px;height:26px}
+@media (max-width:900px){.sess .csplit{display:none}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}.dot.low{animation:none}}
+</style></head>
+<body>
+<header class="top">
+  <div class="brand"><h1>Token Saver</h1><span class="sub" id="gen"></span></div>
+</header>
+<div class="sticky">
+  <div class="tabrow">
+    <nav class="tabs" id="tabs" aria-label="Views"></nav>
+    <div class="tools">
+      <div class="pills" id="pills" aria-label="Active sessions"></div>
+      <button class="ibtn" id="theme" aria-label="Theme"></button>
+      <button class="ibtn" id="refresh" aria-label="Refresh" title="Refresh"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></button>
+      <button class="ibtn" id="gear" aria-label="Settings" title="Settings and Savings Simulator"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
+    </div>
+  </div>
+  <div class="pbar" id="periodRow">
+    <div class="seg" id="periods"></div>
+    <span class="crange hidden" id="custom"><input type="date" id="cFrom" aria-label="From"><span>→</span><input type="date" id="cTo" aria-label="To"></span>
+    <span id="rangeLabel"></span>
+  </div>
+</div>
+<div id="view"><p class="mut">Scanning transcripts…</p></div>
+<div class="tip" id="tip"></div>
+<div class="menu hidden" id="menu" role="menu"></div>
+<div class="pop hidden" id="pop" role="dialog" aria-label="Pick a period"></div>
+<script src="{{periods}}"></script>
+<script src="{{js}}"></script>
+</body></html>
