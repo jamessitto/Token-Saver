@@ -4,10 +4,10 @@
 <title>Token Saver</title>
 <style>
 /* Color is data: chrome stays monochrome, hue only on marks. Order and hues picked by the user (0.9): s4 Input (blue), s2 Cache Miss (red),
-   s3 Cache Miss 1h (deep red), s1 Cache Hit (golden), s5 Output (purple), sv savings #51D08A, hr = s1. validate_palette: dark passes CVD and
+   s3 Cache Miss 1h (deep red), s1 Cache Hit (golden #E0B97F, 0.9.1), s5 Output (purple), sv savings #51D08A, hr = s1. validate_palette: dark passes CVD and
    normal-vision checks (lighter than the band by choice; deep red WARN on contrast, relieved by legends + tables); light passes all. */
 :root{--surface:#1a1a19;--card:#222220;--card2:#2a2a27;--line:#34342f;--txt:#f0efec;--txt2:#c3c2b7;--mut:#8f8e86;
-  --s1:#e6c35c;--s2:#e8706b;--s3:#a03a42;--s4:#6aa8f0;--s5:#b785e6;--sv:#51d08a;--warm:#51d08a;--mid:#e6c35c;--low:#f0883e;--hr:var(--s1);--good:#7cc46a;--bad:#ef8a78;--r:10px}
+  --s1:#E0B97F;--s2:#e8706b;--s3:#a03a42;--s4:#6aa8f0;--s5:#b785e6;--sv:#51d08a;--warm:#51d08a;--mid:#E0B97F;--low:#f0883e;--hr:var(--s1);--good:#7cc46a;--bad:#ef8a78;--r:10px}
 body.vscode-light:not(.t-dark),body.t-light{color-scheme:light;--surface:#fcfcfb;--card:#f4f4f1;--card2:#ebebe6;--line:#dcdcd6;--txt:#1b1b19;--txt2:#52514e;--mut:#75746e;
   --s1:#b08410;--s2:#d65a4f;--s3:#8e2a2e;--s4:#2f6fcc;--s5:#8168be;--sv:#2f9e62;--hr:var(--s1);--good:#2e7d32;--bad:#c0392b;--warm:#2e7d32;--mid:#a07a00;--low:#c25e00}
 *{box-sizing:border-box}
@@ -92,7 +92,7 @@ td.w{white-space:normal;width:100%;min-width:160px}.clamp2{display:-webkit-box;-
 .ctitle{font-weight:600;font-size:13px}.small{font-size:12px}.ctl{display:flex;gap:8px;flex-wrap:wrap}
 .chart svg{display:block;overflow:visible}.ax{fill:var(--mut);font-size:11px;font-variant-numeric:tabular-nums}
 td,.tile .v,.tip,.stp input{font-variant-numeric:tabular-nums}
-.hat{background:repeating-linear-gradient(45deg,var(--sv) 0 2px,transparent 2px 4px);border:1px solid var(--sv)}
+.hat{background:var(--sv)}
 .sbar{display:flex;gap:0;min-width:200px}.sg{min-width:0}.sg i{display:block;height:12px;border-radius:3px}
 .sg i{border-radius:0}.sg:first-child i{border-radius:6px 0 0 6px}.sg:last-child i{border-radius:0 6px 6px 0}.sg:only-child i{border-radius:6px}
 .sg span{display:block;font-size:10px;line-height:1.25;color:var(--txt2);margin-top:3px;overflow:hidden;white-space:nowrap;text-align:center}

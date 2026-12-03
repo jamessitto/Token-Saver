@@ -43,13 +43,13 @@ const NAV = /^(today|week|month|ytd)$/, PICK = { today: 'day', week: 'week', mon
 // kind day | week | month | year; value = the Date shown as selected; onPick(Date) gets the first day of the picked day / week / month / year.
 const pop = $('#pop'), MONTHS = Array.from({ length: 12 }, (_, i) => new Date(2026, i, 1).toLocaleString('en', { month: 'short' }));
 let popS = null;
-function openPop(kind, anchor, value, onPick) {
+function openPop(kind, anchor, value, onPick, keepFocus) {
   const v = new Date(value);
   popS = { kind, anchor, value: v, onPick, view: new Date(v.getFullYear(), kind === 'month' ? 0 : v.getMonth(), 1) };
   drawPop(); pop.classList.remove('hidden');
   const a = anchor.getBoundingClientRect();
   pop.style.left = Math.max(8, Math.min(a.left, innerWidth - pop.offsetWidth - 8)) + 'px'; pop.style.top = (a.bottom + 4) + 'px';
-  (pop.querySelector('.pg button.sel') || pop.querySelector('.pg button:not(:disabled)') || pop).focus();
+  if (!keepFocus) (pop.querySelector('.pg button.sel') || pop.querySelector('.pg button:not(:disabled)') || pop).focus();
 }
 const closePop = () => { popS = null; pop.classList.add('hidden'); };
 function drawPop() {
@@ -120,17 +120,21 @@ function renderPeriod() {
   $('#periodRow').setAttribute('aria-disabled', off);
 }
 // Custom range: pick From, then the To picker opens by itself (To never before From)
-function pickRange(which) {
+function pickRange(which, keepFocus) {   // keepFocus: the date input keeps the caret, so the text stays editable
   const r = rng(), cur = { from: st.custom.from || ymd(r.from), to: st.custom.to || ymd(new Date(r.to - 864e5)) };
   openPop('day', $(which === 'from' ? '#cFrom' : '#cTo'), new Date(cur[which] + 'T00:00'), d => {
     cur[which] = ymd(d);
     if (cur.to < cur.from) cur[which === 'from' ? 'to' : 'from'] = cur[which];
     st.custom = cur; save(); render();
-    if (which === 'from') pickRange('to');
-  });
+    if (which === 'from') pickRange('to', true);
+  }, keepFocus);
 }
-$('#cFrom').onchange = $('#cTo').onchange = () => { st.custom = { from: $('#cFrom').value, to: $('#cTo').value }; save(); render(); };   // typed dates
-$('#cFrom').onclick = e => { e.preventDefault(); pickRange('from'); }; $('#cTo').onclick = e => { e.preventDefault(); pickRange('to'); };
+$('#cFrom').onchange = $('#cTo').onchange = e => {   // typed dates: the open picker follows them
+  const open = popS && popS.anchor === e.target;
+  st.custom = { from: $('#cFrom').value, to: $('#cTo').value }; save(); render();
+  if (open) pickRange(e.target.id === 'cFrom' ? 'from' : 'to', true);
+};
+$('#cFrom').onclick = e => { e.preventDefault(); if (!(popS && popS.anchor === e.target)) pickRange('from', true); }; $('#cTo').onclick = e => { e.preventDefault(); if (!(popS && popS.anchor === e.target)) pickRange('to', true); };
 $('#refresh').onclick = () => { $('#gen').textContent = 'refreshing…'; vsc.postMessage({ type: 'refresh' }); };
 const go = t => { st.tab = t; save(); render(); };
 $('#gear').onclick = () => go(st.tab === 'settings' ? 'overview' : 'settings');
@@ -154,7 +158,7 @@ function pillState(L) {
   const left = L.fresh ? 0 : L.warmUntil - Date.now(), inMs = L.nextAt ? L.nextAt - Date.now() : -1;
   if (L.fresh) return { txt: 'New session · no request yet', dot: '', tip: 'New Claude Code session: no request yet', fin: false };
   const name = (L.title || L.sid || '').slice(0, 120), warm = left > 0 ? 'warm ' + mmss(left) : 'cold';
-  if (L.ended) return { txt: `✓ Session finished · ${L.ended.how}`, dot: 'cold', tip: `${name}\n✓ Session finished: ${L.ended.how}\nWhy: ${L.ended.why}`, fin: true };
+  if (L.ended) return { txt: `✓ Session finished · ${fmt(L.ctx)} · ${L.ended.how}`, dot: 'cold', tip: `${name}\n✓ Session finished: ${L.ended.how}\nWhy: ${L.ended.why}`, fin: true };
   const what = L.paused ? 'Paused' : (PLAN[L.plan] || 'Waiting') + (inMs > 0 ? ' ' + mmss(inMs) : '');
   return { txt: `${what} · ${fmt(L.ctx)} · ${warm}`, dot: band(left), tip: `${name}\nNext: ${L.paused ? 'paused in this window' : L.why || 'nothing planned'}\nContext ${fmt(L.ctx)}, cache ${left > 0 ? 'warm for ' + mmss(left) : 'cold'}`, fin: false };
 }
@@ -320,7 +324,7 @@ function barChart(cols, unit) {
   const max = lines && !share ? Math.max(...cols.flatMap(c => ser.map(([t]) => val(c, t))), 0) : tot;
   const step = share ? 0.25 : niceStep(Math.max(max, 0.01) / 4), top = share ? 1 : Math.ceil(Math.max(max, 0.01) / step) * step;
   const slot = d.pw / cols.length, bw = Math.max(1, Math.min(24, slot - 2)), y = v => T + ph - v / top * ph;
-  let svg = `<svg width="${W}" height="${H}" role="img" aria-label="${share ? 'Cost share, % savings and cache hit ratio' : 'Cost and savings'} per ${unit}"><defs><pattern id="hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" fill="var(--sv)" fill-opacity=".25"/><rect width="2.5" height="5" fill="var(--sv)"/></pattern></defs>`;
+  let svg = `<svg width="${W}" height="${H}" role="img" aria-label="${share ? 'Cost share, % savings and cache hit ratio' : 'Cost and savings'} per ${unit}">`;
   for (let v = 0; v <= top + 1e-9; v += step) {
     svg += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)" stroke-width="1"/>`;
     svg += `<text x="${L - 8}" y="${y(v) + 4}" class="ax" text-anchor="end">${share ? Math.round(v * 100) + '%' : usdTick(+v.toFixed(6))}</text>`;
@@ -328,11 +332,12 @@ function barChart(cols, unit) {
   if (lines) svg += lineSet(cols, d, y, ser.map(([t, , col]) => [c => share ? (c.total ? c[t] / c.total : null) : val(c, t), col]));
   else cols.forEach((c, i) => {
     const cx = L + slot * (i + 0.5), x = cx - bw / 2, segs = ser.filter(([t]) => val(c, t) > 0);
-    let base = T + ph;
-    segs.forEach(([t, , col], j) => {
-      const h = (share ? c[t] / c.total : val(c, t) / top) * ph, isTop = j === segs.length - 1, hh = h, fill = t === 'sv' ? 'url(#hatch)' : `var(--${col})`;
-      if (hh >= 0.5) svg += isTop ? `<path d="${colTop(x, base - h, bw, hh, 4)}" fill="${fill}"/>` : `<rect x="${x}" y="${base - h}" width="${bw}" height="${hh + 0.5}" fill="${fill}"/>`;
-      base -= h;
+    // each segment runs from its top down to the baseline, painted top-first so the lower ones cover the rest: no anti-aliasing seams
+    let top_ = T + ph;
+    const tops = segs.map(([t]) => (top_ -= (share ? c[t] / c.total : val(c, t) / top) * ph));
+    segs.map((s, j) => j).reverse().forEach(j => {
+      const hh = T + ph - tops[j];
+      if (hh >= 0.5) svg += j === segs.length - 1 ? `<path d="${colTop(x, tops[j], bw, hh, 4)}" fill="var(--${segs[j][2]})"/>` : `<rect x="${x}" y="${tops[j]}" width="${bw}" height="${hh}" fill="var(--${segs[j][2]})"/>`;
     });
   });
   svg += xAxis(cols, d, H) + '</svg>' + legend(ser);
@@ -378,7 +383,7 @@ function wireBars(cols) {
 function splitBar(items, labels) {
   const its = items.filter(i => i[2] > 0), tot = its.reduce((s, i) => s + i[2], 0);
   if (!tot) return '<span class="mut">-</span>';
-  return `<div class="sbar">${its.map(([l, col, v, tk]) => `<div class="sg" style="flex:${v}" title="${esc(l)}: ${fmt(tk)} tokens · ${usd(v)}"><i style="background:var(--${col})"></i>${labels && v / tot >= 0.06 ? `<span>${fmt(tk)}<br>${usd(v)}</span>` : ''}</div>`).join('')}</div>`;
+  return `<div class="sbar">${its.map(([l, col, v, tk]) => `<div class="sg" style="flex:${v}" title="${esc(l)}: ${tk == null ? '' : fmt(tk) + ' tokens · '}${usd(v)}"><i style="background:var(--${col})"></i>${labels && v / tot >= 0.06 ? `<span>${tk == null ? '' : fmt(tk) + '<br>'}${usd(v)}</span>` : ''}</div>`).join('')}</div>`;
 }
 function modelTable(models, total) {
   const rows = Object.entries(models).sort((x, y) => y[1].cost - x[1].cost), used = TYPES.filter(([t]) => rows.some(([, m]) => m.ck[t] > 0));
@@ -413,7 +418,7 @@ function savingsView() {
   const pos = bar.filter(x => x.v > 0), sum = pos.reduce((x, y) => x + y.v, 0) || 1;
   const comps = s.comps.slice().sort((x, y) => y.ts.localeCompare(x.ts)).map(x => {
     // 2 lines per row: time over project, session title wrapped (fits the width without a horizontal scroll)
-    const c = x.c, when = `<td class="l">${esc(x.ts.slice(0, 16).replace('T', ' '))}<div class="mut small">${esc(x.project)}</div></td>`, ses = `<td class="l w"><div class="clamp2" title="${esc(x.first)}">${esc(x.name || x.first || '-')}</div></td>`;
+    const c = x.c, when = `<td class="l">${esc(x.ts.slice(0, 16).replace('T', ' '))}<div class="mut small">${esc(x.project)}</div></td>`, ses = `<td class="l w"><div class="clamp2" title="${esc(x.first)}">${esc((D.meta[x.sid] || {}).title || x.name || x.first || '-')}</div></td>`;
     if (!c) return `<tr>${when}${ses}<td colspan="4" class="mut">tokens unknown</td></tr>`;
     return `<tr>${when}${ses}<td>${fmt(x.pre)} → ${fmt(x.post)}</td>
       <td class="${sgn(c.imm)}" title="${c.expired ? 'cache had expired before the next prompt' : 'user came back within 5 min'}">${usd(c.imm)}${c.expired ? '' : ' *'}</td><td class="${sgn(c.comp)}">${usd(c.comp)}</td><td class="${sgn(c.total)}">${usd(c.total)}</td></tr>`;
@@ -451,6 +456,16 @@ function endings() {
     else if (x.kind === 'ping' && !x.ok) put(x.sid, x.ts, 'ping failed', x.word || '');
   }
   for (const x of D.compactions) put(x.sid, x.ts, 'auto-compacted', x.pre && x.post ? `${fmt(x.pre)} → ${fmt(x.post)}` : '');
+  if (MK) for (const x of MK.skips) put(x.sid, x.ts, '✅ no ping', 'the last answer said no ping needed');
+  // nothing logged after the last request: read it from the transcript (last ✅ / ⏳ line, last context size)
+  for (const [sid, m] of Object.entries(D.meta)) {
+    const last = m.last ? new Date(m.last).toISOString() : '';
+    if (out[sid] && out[sid].ts >= last) continue;
+    if (m.last && Date.now() - m.last < 300e3) put(sid, last, 'active', 'the cache is still warm');
+    else if (m.mk === 'skip') put(sid, last, '✅ no ping', 'the last answer said no ping needed');
+    else if (m.ctx != null && m.ctx < D.cfg.extendAbove) put(sid, last, 'no ping · small context', `context ${fmt(m.ctx)} below the ${fmt(D.cfg.extendAbove)} Extend threshold`);
+    else put(sid, last, 'expired · no action', 'no Token Saver action logged (VS Code closed, another workspace or before install)');
+  }
   return out;
 }
 function sessionsView() {
@@ -465,12 +480,13 @@ function sessionsView() {
   const cols = [['last', 'Last day', 'l'], ['project', 'Project', 'l'], ['title', 'Session', 'l w'], ['ended', 'Ended', 'l'], ['n', 'Requests'], ['cost', 'Cost'], ['saved', 'Savings']];
   const head = cols.map(([k, l, c]) => `<th class="sort ${c || ''}" data-k="${k}"${k === 'saved' ? ` title="${esc(SAVT)}"` : k === 'ended' ? ' title="How the last idle period ended (Token Saver log)"' : ''}>${l}${k === key ? (dir < 0 ? ' ▾' : ' ▴') : ''}</th>`).join('') + '<th class="l csplit">Cost split</th><th><span class="hidden">Open</span></th>';
   const parts = s => [['Input Tokens', 's4', s.c.in, s.in], ['Cache Miss (Write)', 's2', s.c.w, s.w], ['Cache Hit (Read)', 's1', s.c.read, s.read], ['Output Tokens', 's5', s.c.out, s.out]];
-  const shown = rows.slice(0, 300), used = parts({ c: {} }).map((p, i) => shown.some(s => parts(s)[i][2] > 0) && [0, p[0], p[1]]).filter(Boolean);
+  const shown = rows.slice(0, 300), used = parts({ c: {} }).map((p, i) => shown.some(s => parts(s)[i][2] > 0) && [0, p[0], p[1]]).filter(Boolean).concat(shown.some(s => s.saved > 0) ? [SV] : []);
+  const split = s => splitBar(parts(s).concat(s.saved > 0 ? [['Savings', 'sv', s.saved, null]] : []));
   const OPEN = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3h7v7"/><path d="M10 14 21 3"/><path d="M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5"/></svg>';
-  const body = shown.map((s, i) => `<tr data-i="${i}"><td class="l">${s.last}</td><td class="l">${esc(s.project)}</td><td class="l w"><div class="clamp2">${esc(s.title)}</div></td><td class="l${s.ended ? '' : ' mut'}" title="${esc(end[s.sid] ? end[s.sid].why : 'no ping, compaction or ✅ skip logged')}">${esc(s.ended || '-')}</td><td>${fmt(s.n)}</td><td>${usd(s.cost)}</td><td class="${s.saved ? sgn(s.saved) : 'mut'}">${s.saved ? usd(s.saved) : '-'}</td><td class="l csplit">${splitBar(parts(s))}</td><td><button class="ibtn sm" data-open="${esc(s.sid)}" title="Open in Claude Code" aria-label="Open session ${esc(s.title)}">${OPEN}</button></td></tr>`).join('');
+  const body = shown.map((s, i) => `<tr data-i="${i}"><td class="l">${s.last}</td><td class="l">${esc(s.project)}</td><td class="l w"><div class="clamp2">${esc(s.title)}</div></td><td class="l${s.ended ? '' : ' mut'}" title="${esc(end[s.sid] ? end[s.sid].why : 'no ping, compaction or ✅ skip logged')}">${esc(s.ended || '-')}</td><td>${fmt(s.n)}</td><td>${usd(s.cost)}</td><td class="${s.saved ? sgn(s.saved) : 'mut'}">${s.saved ? usd(s.saved) : '-'}</td><td class="l csplit">${split(s)}</td><td><button class="ibtn sm" data-open="${esc(s.sid)}" title="Open in Claude Code" aria-label="Open session ${esc(s.title)}">${OPEN}</button></td></tr>`).join('');
   const brk = s => { const o = per[s.sid]; if (!o) return ''; const ln = (l, v) => v ? `<div class="r"><span>${l}</span><span class="${sgn(v)}">${usd(v)}</span></div>` : '';
     return ln('Auto-compact, immediate', o.imm) + ln('Auto-compact, compounded', o.comp) + ln('Cache Life Extender (net)', o.ext) + ln('✅ marker, immediate', o.mk) + ln('✅ marker, compounded', o.mkc); };
-  const tipS = s => `<b>${esc(s.title)}</b>${parts(s).filter(p => p[2] > 0 || p[3] > 0).map(([l, c, v, tk]) => `<div class="r"><span><i class="sw" style="background:var(--${c})"></i>${l}</span><span>${fmt(tk)} · ${usd(v)}</span></div>`).join('')}<div class="r"><b>Total</b><b>${usd(s.cost)}</b></div>${s.saved ? `<div class="r"><span>Savings</span><span class="${sgn(s.saved)}">${usd(s.saved)}</span></div>${brk(s)}` : ''}${s.ended ? `<div class="r mut"><span>Ended</span><span>${esc(s.ended)}</span></div>` : ''}`;
+  const tipS = s => `<b>${esc(s.title)}</b>${parts(s).filter(p => p[2] > 0 || p[3] > 0).map(([l, c, v, tk]) => `<div class="r"><span><i class="sw" style="background:var(--${c})"></i>${l}</span><span>${fmt(tk)} · ${usd(v)}</span></div>`).join('')}<div class="r"><b>Total Cost</b><b>${usd(s.cost)}</b></div>${s.saved ? `<div class="r"><span>Total Savings</span><span class="${sgn(s.saved)}">${usd(s.saved)}</span></div>${brk(s)}` : ''}${s.ended ? `<div class="r mut"><span>Ended</span><span>${esc(s.ended)}</span></div>` : ''}`;
   return { html: `<div class="wide"><table class="sess"><tr>${head}</tr>${body || '<tr><td colspan="9" class="mut l">No sessions in this period</td></tr>'}</table></div>${legend(used)}<p class="note">Click a column to sort; hover a row for tokens, cost and the savings split; the arrow button opens the session in Claude Code. Savings = auto-compact (immediate + compounded) + Cache Life Extender (net of ping cost) + ✅ marker for that session in the period. Ended = how the last idle period ended.</p>`,
     after: () => {
       document.querySelectorAll('th.sort').forEach(th => th.onclick = () => { st.sort = [th.dataset.k, st.sort[0] === th.dataset.k ? -st.sort[1] : -1]; save(); render(); });
@@ -565,6 +581,14 @@ function wireTier(P, commit) {
   };
 }
 
+// Legend colors (tokenSaver.colors): inline vars on <body> beat both themes; --hr is resolved on :root, so it follows s1 by hand
+const COLORS = [['s4', 'Input Tokens'], ['s2', 'Cache Miss (Write)'], ['s3', 'Cache Miss 1h (Write)'], ['s1', 'Cache Hit (Read)'], ['s5', 'Output Tokens'], ['sv', 'Savings']];
+function applyColors() {
+  const c = (D && D.colors) || {}, b = document.body.style;
+  for (const [k] of COLORS) for (const v of k === 's1' ? ['--s1', '--hr'] : ['--' + k]) c[k] ? b.setProperty(v, c[k]) : b.removeProperty(v);
+}
+const colorOf = k => getComputedStyle(document.body).getPropertyValue('--' + k).trim();
+
 // Settings: Thresholds & prices | Savings Simulator
 let pend = {}, pendT = 0;
 const flushSettings = () => { for (const k in pend) vsc.postMessage({ type: 'setting', key: k, value: pend[k] }); pend = {}; };
@@ -574,6 +598,8 @@ function thresholdsView() {
   return { html: `<h2 style="margin-top:4px">What happens to an idle session</h2>${tierEditor(P)}
     <p class="note">By context size of the idle session. Any new prompt cancels everything. A last answer ending with <b>✅ Token Saver: no ping needed</b> marks the session finished: no ping, no auto-compact (a notice offers either); <b>⏳ keep warm</b> or no line follows these rules. Changes save to your VS Code user settings (tokenSaver.*).</p>
     <h2>Ponytail</h2><div class="form"><label for="pt">Estimated output reduction (%) on coding sessions</label><input id="pt" data-s="ponytailAssumedReduction" type="number" min="0" max="89" value="${D.ponytail.assumed}"></div>
+    <h2>Legend colors</h2><div class="form">${COLORS.map(([k, l]) => `<label for="col-${k}">${l}</label><input type="color" id="col-${k}" data-c="${k}" value="${colorOf(k)}">`).join('')}</div>
+    <p class="note"><button class="btn" id="colReset">Reset colors</button> Used by every chart, legend and cost split; saved to tokenSaver.colors.</p>
     <h2>Prices ($ per 1M tokens)</h2><div class="wide"><table style="max-width:820px"><tr><th class="l">Model</th>${TYPES.map(([, l]) => `<th>${l}</th>`).join('')}</tr>${rows}</table></div>
     <p class="note">Unknown models use the family rate (opus / fable / sonnet).</p>`,
     after: () => {
@@ -581,6 +607,11 @@ function thresholdsView() {
         for (const [s, k] of TK) if (P[s] !== cfgv(s)) { D.cfg[k] = P[s]; pend[k] = P[s]; }
         clearTimeout(pendT); pendT = setTimeout(flushSettings, 500); render();
       });
+      document.querySelectorAll('input[data-c]').forEach(i => {
+        i.oninput = () => { D.colors = Object.assign({}, D.colors, { [i.dataset.c]: i.value }); applyColors(); };
+        i.onchange = () => vsc.postMessage({ type: 'setting', key: 'colors', value: D.colors });
+      });
+      $('#colReset').onclick = () => { D.colors = {}; applyColors(); vsc.postMessage({ type: 'setting', key: 'colors', value: {} }); render(); };
       $('#pt').onchange = e => vsc.postMessage({ type: 'setting', key: e.target.dataset.s, value: Number(e.target.value) });
       document.querySelectorAll('input[data-m]').forEach(e => e.onchange = () => {
         const custom = {}; document.querySelectorAll('input[data-m]').forEach(i => { (custom[i.dataset.m] = custom[i.dataset.m] || {})[i.dataset.k] = Number(i.value); });
@@ -684,8 +715,9 @@ function render() {
 
 window.addEventListener('message', e => {
   const m = e.data;
-  if (m.type === 'data') { D = m.data; $('#gen').textContent = 'updated ' + new Date().toLocaleTimeString(); if (!(st.tab === 'settings' && Object.keys(pend).length)) render(); }
+  if (m.type === 'data') { D = m.data; applyColors(); $('#gen').textContent = 'updated ' + new Date().toLocaleTimeString(); if (!(st.tab === 'settings' && Object.keys(pend).length)) render(); }
   else if (m.type === 'markers') { MK = m.markers && !m.markers.error ? m.markers : null; if (/^(overview|savings|sessions)$/.test(st.tab)) render(); }
+  else if (m.type === 'details') { st.sel = m.sid; LIVE = LIVES.find(L => L.sid === m.sid) || LIVE; go('live'); }
   else if (m.type === 'sim') { st.sim.running = false; st.sim.result = m.result; save(); if (st.tab === 'settings') render(); }
   else if (m.type === 'live') {
     LIVES = Array.isArray(m.live) ? m.live : m.live ? [m.live] : [];

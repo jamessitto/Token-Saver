@@ -25,7 +25,10 @@ const BUFFER = 33000; // Claude Code's autocompact buffer: 20k max output + 13k
 
 // Context window: transcripts drop the "[1m]" suffix, so read it from the env vars Claude Code uses; Opus 5 is 1M natively.
 function windowFor(model) {
-  const env = process.env, m = model || '', fam = /opus/.test(m) ? 'OPUS' : /sonnet/.test(m) ? 'SONNET' : /haiku/.test(m) ? 'HAIKU' : null;
+  // the extension host does not get Claude Code's settings.json env (CLAUDE_CODE_AUTO_COMPACT_WINDOW=400000 lives there)
+  let file = {};
+  try { file = JSON.parse(fs.readFileSync(path.join(CLAUDE, 'settings.json'), 'utf8')).env || {}; } catch { /* no settings */ }
+  const env = Object.assign({}, file, process.env), m = model || '', fam = /opus/.test(m) ? 'OPUS' : /sonnet/.test(m) ? 'SONNET' : /haiku/.test(m) ? 'HAIKU' : null;
   if (+env.CLAUDE_CODE_AUTO_COMPACT_WINDOW) return +env.CLAUDE_CODE_AUTO_COMPACT_WINDOW;
   if (/\[1m\]/i.test((fam && env[`ANTHROPIC_DEFAULT_${fam}_MODEL`]) || '') || /\[1m\]/i.test(env.ANTHROPIC_MODEL || '')) return 1e6;
   return /opus-5/.test(m) ? 1e6 : 200e3;
@@ -34,6 +37,7 @@ const newer = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').m
 
 const fmtK = n => n == null ? '?' : n >= 1e6 ? (n / 1e6).toFixed(2) + 'M' : n >= 1e3 ? Math.round(n / 1e3) + 'k' : String(n);
 const mmss = ms => { const s = Math.max(0, Math.round(ms / 1e3)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+const clock = t => new Date(t).toLocaleTimeString('fr-FR'); // tooltip times: a ticking countdown rebuilt the hover every second and closed it
 const label = s => `"${(s.title || s.first || s.sid || '').slice(0, 50)}"`;
 
 function cfg() {
@@ -252,7 +256,9 @@ function activate(context) {
   }
   readTabs();
   context.subscriptions.push(vscode.window.tabGroups.onDidChangeTabs(readTabs), vscode.window.tabGroups.onDidChangeTabGroups(readTabs));
-  const tabMatch = (s, lab) => { const t = s.title || ''; return t === lab || (lab.endsWith('…') && t.startsWith(lab.slice(0, -1))); };
+  // Claude Code pads duplicate tab labels with trailing spaces, truncates with "…" and labels untitled chats with the first prompt
+  const norm = x => (x || '').replace(/\s+/g, ' ').trim();
+  const tabMatch = (s, lab) => { const l = norm(lab), pre = l.endsWith('…') && l.slice(0, -1); return [s.title, s.first].some(t => (t = norm(t)) && (t === l || (pre && t.startsWith(pre)))); };
   const freshTab = () => claudeTab === 'Claude Code'; // a new chat: no transcript until its first prompt
 
   function current() {
@@ -267,7 +273,8 @@ function activate(context) {
     if (!s) return null;
     const now = Date.now(), c = cfg(), st = sched.status(s.sid, now);
     // the transcript's last request (any window, pings included), not the episode's own warmAt: a cancelled or foreign episode lagged behind
-    const warmUntil = Math.max(s.lastUserTs, s.ctxTs, s.lastPingTs) + (s.saw1h ? 3600e3 : TTL);
+    // API traffic only (responses, pings): a <task-notification> user entry with no request after it restarted the clock (bar 0:13 vs Claude "idle 13m")
+    const warmUntil = Math.max(s.ctxTs, s.lastPingTs) + (s.saw1h ? 3600e3 : TTL);
     const stopped = st ? st.kind === 'cancelled' : sched.precancel.has(s.sid), mode = sched.mode(s.ctx);
     // what the plan switch shows: ping | hybrid | compact (planned), finished (nothing will run until the next prompt), null (paused / failed);
     // why = the reason in words (your click, the ✅ marker or the context-size tier); nextAt = when the next action runs (null: after the turn)
@@ -320,7 +327,7 @@ function activate(context) {
     if (L.paused) return ['$(debug-pause)', 'Paused in this window'];
     if (st && st.kind === 'failed') return ['$(error)', 'Last ping / auto-compact failed (see the notification)'];
     if (st && st.state === 'confirm') return ['$(loading~spin)', 'Compacting'];
-    if (st && st.kind === 'compact' && /warned|retry/.test(st.state)) return ['$(fold)', `Auto-compact in ${mmss(st.at - L.now)}`];
+    if (st && st.kind === 'compact' && /warned|retry/.test(st.state)) return ['$(fold)', `Auto-compact at ${clock(st.at)}`];
     if (st && /extend|hybrid/.test(st.kind) && st.pings) return ['$(sync)', `Keeping warm: ping ${st.pings}/${st.max}${st.kind === 'hybrid' ? ', then auto-compact' : ''}`];
     if (st && st.kind === 'cancelled') return ['$(circle-slash)', 'Pings / auto-compact cancelled until your next prompt'];
     if (st && st.kind === 'finished') return ['$(check)', 'Session finished (the last answer said no ping needed): no ping, no auto-compact'];
@@ -329,30 +336,31 @@ function activate(context) {
   }
   const bar = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 100);
   bar.command = 'tokenSaver.openDashboard';
+  let lastTip = null;
   function render() {
     const L = live(current());
     bar.color = bar.backgroundColor = undefined;
-    if (!L) { bar.text = freshTab() ? '$(history) New session' : '$(history)'; bar.tooltip = freshTab() ? 'Token Saver: new Claude Code session (no request yet)' : 'Token Saver: no recent Claude Code session in this workspace'; bar.show(); return; }
+    if (!L) { lastTip = null; bar.text = freshTab() ? '$(history) New session' : '$(history)'; bar.tooltip = freshTab() ? 'Token Saver: new Claude Code session (no request yet)' : 'Token Saver: no recent Claude Code session in this workspace'; bar.show(); return; }
     const left = L.warmUntil - L.now, st = L.status;
     const used = Math.round(100 * (L.ctx || 0) / L.window);
     const [icon, meaning] = statusIcon(L);
     const countdown = st && st.kind === 'compact' && /warned|retry/.test(st.state);
     const usd = v => '$' + v.toFixed(2), u = L.usage;
     bar.text = `${icon} ${fmtK(L.ctx)} · ${countdown ? mmss(st.at - L.now) : left > 0 ? mmss(left) : 'cold'} · ${usd(L.cost.total)} / ${today == null ? '…' : usd(today)}`;
-    // > 3 min green, 1-3 min golden, < 1 min orange + blinking warning background, cold red (VS Code allows only warning / error backgrounds)
+    // > 3 min green, 1-3 min golden, < 1 min orange + blinking warning background, cold grey text (VS Code allows only warning / error backgrounds)
     const band = barBand(left);
-    if (band === 'cold') bar.backgroundColor = new vscode.ThemeColor('statusBarItem.errorBackground');
+    if (band === 'cold') bar.color = '#8f8e86';
     else if (band === 'low') { if (Math.floor(L.now / 1e3) % 2) bar.backgroundColor = new vscode.ThemeColor('statusBarItem.warningBackground'); else bar.color = '#f0883e'; }
-    else bar.color = band === 'mid' ? '#e6c35c' : '#51d08a';
+    else bar.color = band === 'mid' ? '#E0B97F' : '#51d08a';
     const pct = v => L.cost.total ? Math.round(100 * v / L.cost.total) + '%' : '-';
     const arg = a => encodeURIComponent(JSON.stringify(a)), act = (l, plan) => `[${l}](command:tokenSaver.plan?${arg([L.sid, plan])})`;
     const next = L.ended ? `✓ Session finished: ${L.ended.how} (${L.ended.why})` : L.paused ? 'Paused in this window'
-      : `Next: **${{ ping: 'ping', hybrid: 'ping, then auto-compact', compact: 'auto-compact', finished: 'nothing (finished)' }[L.plan] || 'nothing'}**${L.nextAt ? ' in ' + mmss(L.nextAt - L.now) : ''} · ${L.why || ''}`;
+      : `Next: **${{ ping: 'ping', hybrid: 'ping, then auto-compact', compact: 'auto-compact', finished: 'nothing (finished)' }[L.plan] || 'nothing'}**${L.nextAt ? ' at ' + clock(L.nextAt) : ''} · ${L.why || ''}`;
     const md = new vscode.MarkdownString(
       `${icon} **${meaning}**\n\n**${(L.title || L.sid).slice(0, 80).replace(/[[\]|*_]/g, '')}**  \n${next}\n\n` +
       (L.ended ? '' : `${act('$(sync) Ping', 'ping')} · ${act('$(fold) Auto-compact', 'compact')} · ${act('$(check) Finished', 'finished')} · `) +
-      `[$(comment-discussion) Open session](command:tokenSaver.openSession?${arg([L.sid])}) · [$(graph) Dashboard](command:tokenSaver.openDashboard)\n\n---\n\n` +
-      `${L.model || ''} · context **${fmtK(L.ctx)} / ${fmtK(L.window)} (${used}%)** · ${fmtK(L.left)} left before auto-compact · ${left > 0 ? 'warm for ' + mmss(left) : 'cache cold'}\n\n` +
+      `[$(comment-discussion) Open session](command:tokenSaver.openSession?${arg([L.sid])}) · [$(info) Details](command:tokenSaver.openDashboard?${arg([L.sid])}) · [$(graph) Dashboard](command:tokenSaver.openDashboard)\n\n---\n\n` +
+      `${L.model || ''} · context **${fmtK(L.ctx)} / ${fmtK(L.window)} tokens (${used}%)** · ${fmtK(L.left)} left before auto-compact · ${left > 0 ? 'warm until ' + clock(L.warmUntil) : 'cache cold'}\n\n` +
       `| Session cost | Tokens | Cost | Share |\n|:---|---:|---:|---:|\n` +
       `| Input Tokens | ${fmtK(u.in)} | ${usd(L.cost.in)} | ${pct(L.cost.in)} |\n` +
       `| Cache Miss (Write) | ${fmtK(u.w5m + u.w1h)} | ${usd(L.cost.w5m + L.cost.w1h)} | ${pct(L.cost.w5m + L.cost.w1h)} |\n` +
@@ -361,7 +369,7 @@ function activate(context) {
       `| **Total** | **${fmtK(u.in + u.out + u.read + u.w5m + u.w1h)}** | **${usd(L.cost.total)}** | |\n\n` +
       `Cold rewrite of this context: ${usd(L.coldRewrite)} · today, all sessions: ${today == null ? '…' : usd(today)}`, true);
     md.isTrusted = { enabledCommands: ['tokenSaver.plan', 'tokenSaver.openSession', 'tokenSaver.openDashboard'] };
-    bar.tooltip = md;
+    if (md.value !== lastTip) { lastTip = md.value; bar.tooltip = md; }
     bar.show();
   }
 
@@ -408,13 +416,15 @@ function activate(context) {
     let since = null, eval_ = null;
     try { since = fs.readFileSync(path.join(CLAUDE, 'skills', 'ponytail', '.installed'), 'utf8').trim(); } catch { /* not installed */ }
     try { eval_ = JSON.parse(fs.readFileSync(c.ponytailResults, 'utf8')); } catch { /* not measured yet */ }
-    return { version: myVersion, buckets, meta, compactions, extender: readJsonl(EXT_HISTORY), prices: Object.assign({}, pricing.DEFAULT_PRICES, c.prices),
+    return { version: myVersion, colors: vscode.workspace.getConfiguration('tokenSaver').get('colors') || {}, buckets, meta, compactions, extender: readJsonl(EXT_HISTORY), prices: Object.assign({}, pricing.DEFAULT_PRICES, c.prices),
       ponytail: { since, assumed: c.ponytailAssumed, measured: eval_ && eval_.summary ? eval_.summary : null },
       cfg: simP(c), settingsHistory: readJsonl(SET_HISTORY) };
   }
 
-  function openDashboard() {
-    if (panel) { panel.reveal(); return; }
+  let detailsSid = null; // status bar "Details": open the dashboard on that session's Details view
+  function openDashboard(sid) {
+    detailsSid = typeof sid === 'string' ? sid : null;
+    if (panel) { panel.reveal(); if (detailsSid) panel.webview.postMessage({ type: 'details', sid: detailsSid }); return; }
     const media = vscode.Uri.joinPath(context.extensionUri, 'media');
     panel = vscode.window.createWebviewPanel('tokenSaver.dashboard', 'Token Saver', vscode.ViewColumn.Active, { enableScripts: true, retainContextWhenHidden: true, localResourceRoots: [media] });
     const w = panel.webview, uri = f => w.asWebviewUri(vscode.Uri.joinPath(media, f)).toString();
@@ -427,6 +437,7 @@ function activate(context) {
       w.postMessage({ type: 'markers', markers: r.markers });
     };
     w.onDidReceiveMessage(async m => {
+      if (m.type === 'ready' && detailsSid) w.postMessage({ type: 'details', sid: detailsSid });
       if (m.type === 'ready' || m.type === 'refresh') await send();
       else if (m.type === 'setting') { await vscode.workspace.getConfiguration('tokenSaver').update(m.key, m.value, vscode.ConfigurationTarget.Global); await send(); }
       else if (m.type === 'cmd') vscode.commands.executeCommand('tokenSaver.' + m.cmd);

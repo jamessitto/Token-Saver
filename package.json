@@ -2,7 +2,7 @@
   "name": "token-saver",
   "displayName": "Token Saver",
   "description": "Claude Code token saving: Cache Life Extender pings (40k-100k context), idle auto-compact (>100k), live session context and cost split, usage and savings dashboard.",
-  "version": "0.9.0",
+  "version": "0.9.1",
   "publisher": "local",
   "icon": "media/icon.png",
   "license": "MIT",
@@ -145,6 +145,11 @@
           "type": "number",
           "default": 20,
           "description": "Estimated Ponytail output reduction (%), applied to the output of coding sessions (Claude edited files) since install."
+        },
+        "tokenSaver.colors": {
+          "type": "object",
+          "default": {},
+          "description": "Dashboard legend colors, edited in the dashboard Settings: { \"s1\": \"#E0B97F\", ... } (s4 input, s2 cache miss, s3 cache miss 1h, s1 cache hit, s5 output, sv savings)."
         }
       }
     }
