@@ -347,11 +347,12 @@ function activate(context) {
     const countdown = st && st.kind === 'compact' && /warned|retry/.test(st.state);
     const usd = v => '$' + v.toFixed(2), u = L.usage;
     bar.text = `${icon} ${fmtK(L.ctx)} · ${countdown ? mmss(st.at - L.now) : left > 0 ? mmss(left) : 'cold'} · ${usd(L.cost.total)} / ${today == null ? '…' : usd(today)}`;
-    // > 3 min green, 1-3 min golden, < 1 min orange + blinking warning background, cold grey text (VS Code allows only warning / error backgrounds)
+    // > 3 min green, 1-3 min yellow (warning) background, < 1 min orange + blinking warning background, cold grey text (VS Code allows only warning / error backgrounds)
     const band = barBand(left);
     if (band === 'cold') bar.color = '#8f8e86';
     else if (band === 'low') { if (Math.floor(L.now / 1e3) % 2) bar.backgroundColor = new vscode.ThemeColor('statusBarItem.warningBackground'); else bar.color = '#f0883e'; }
-    else bar.color = band === 'mid' ? '#E0B97F' : '#51d08a';
+    else if (band === 'mid') bar.backgroundColor = new vscode.ThemeColor('statusBarItem.warningBackground');
+    else bar.color = '#51d08a';
     const pct = v => L.cost.total ? Math.round(100 * v / L.cost.total) + '%' : '-';
     const arg = a => encodeURIComponent(JSON.stringify(a)), act = (l, plan) => `[${l}](command:tokenSaver.plan?${arg([L.sid, plan])})`;
     const next = L.ended ? `✓ Session finished: ${L.ended.how} (${L.ended.why})` : L.paused ? 'Paused in this window'
@@ -368,7 +369,7 @@ function activate(context) {
       `| Output Tokens | ${fmtK(u.out)} | ${usd(L.cost.out)} | ${pct(L.cost.out)} |\n` +
       `| **Total** | **${fmtK(u.in + u.out + u.read + u.w5m + u.w1h)}** | **${usd(L.cost.total)}** | |\n\n` +
       `Cold rewrite of this context: ${usd(L.coldRewrite)} · today, all sessions: ${today == null ? '…' : usd(today)}`, true);
-    md.isTrusted = { enabledCommands: ['tokenSaver.plan', 'tokenSaver.openSession', 'tokenSaver.openDashboard'] };
+    md.isTrusted = true; // not { enabledCommands }: VS Code compares isTrusted by identity, so an object re-renders the hover every tick (title is stripped of [ ] so it cannot inject links)
     if (md.value !== lastTip) { lastTip = md.value; bar.tooltip = md; }
     bar.show();
   }

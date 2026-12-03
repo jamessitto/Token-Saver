@@ -111,7 +111,9 @@ function renderPeriod() {
   });
   $('#custom').classList.toggle('hidden', st.period !== 'custom');
   if (st.period === 'custom') {
-    $('#cFrom').value = st.custom.from || ymd(r.from); $('#cTo').value = st.custom.to || ymd(new Date(r.to - 864e5));
+    // never rewrite the input being typed in: setting .value sends the caret back to the first field (day)
+    const setV = (el, v) => { if (el !== document.activeElement) el.value = v; };
+    setV($('#cFrom'), st.custom.from || ymd(r.from)); setV($('#cTo'), st.custom.to || ymd(new Date(r.to - 864e5)));
     $('#cFrom').min = $('#cTo').min = firstDay(); $('#cFrom').max = $('#cTo').max = ymd(new Date());
   }
   $('#rangeLabel').innerHTML = (st.offset && NAV.test(st.period) ? `<button class="chip" id="reset">${RESET[st.period]}</button> ` : '') + esc(r.label);
@@ -130,7 +132,8 @@ function pickRange(which, keepFocus) {   // keepFocus: the date input keeps the 
   }, keepFocus);
 }
 $('#cFrom').onchange = $('#cTo').onchange = e => {   // typed dates: the open picker follows them
-  const open = popS && popS.anchor === e.target;
+  const open = popS && popS.anchor === e.target, v = e.target.value;
+  if (!v || v < e.target.min || v > e.target.max) return;   // half-typed (e.g. year 0002 while typing 2026): wait for the full date
   st.custom = { from: $('#cFrom').value, to: $('#cTo').value }; save(); render();
   if (open) pickRange(e.target.id === 'cFrom' ? 'from' : 'to', true);
 };
@@ -339,6 +342,9 @@ function barChart(cols, unit) {
       const hh = T + ph - tops[j];
       if (hh >= 0.5) svg += j === segs.length - 1 ? `<path d="${colTop(x, tops[j], bw, hh, 4)}" fill="var(--${segs[j][2]})"/>` : `<rect x="${x}" y="${tops[j]}" width="${bw}" height="${hh}" fill="var(--${segs[j][2]})"/>`;
     });
+    // discreet dotted outline on the visible part of the Savings segment, to tell it apart from cost
+    const k = segs.findIndex(([t]) => t === 'sv'), sh = k < 0 ? 0 : (k ? tops[k - 1] : T + ph) - tops[k];
+    if (sh >= 2) svg += `<path d="${colTop(x + 0.5, tops[k] + 0.5, bw - 1, sh - 1, 4)}" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="1" stroke-dasharray="2 2"/>`;
   });
   svg += xAxis(cols, d, H) + '</svg>' + legend(ser);
   // ratio strip: same x slots and crosshair, own 0-100% axis, end value labelled at the last point
