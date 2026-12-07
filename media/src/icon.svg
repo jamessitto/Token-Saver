@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
-  <!-- bolt ledges stick out past the coin so the zigzag stays visible; simplified for 32-48 px: three big shapes (shield, bolt, coin), wide dark gaps, no fine detail -->
-  <rect x="4" y="4" width="248" height="248" rx="56" fill="#1c1d20"/>
-  <path d="M128 26 L218 56 V118 C218 178 180 214 128 236 C76 214 38 178 38 118 V56 Z" fill="#A55CFF"/>
-  <path d="M196 12 L50 150 H118 L58 246 L206 104 H138 Z" fill="#FFB12E" stroke="#1c1d20" stroke-width="11" stroke-linejoin="round" paint-order="stroke"/>
-  <circle cx="128" cy="126" r="33" fill="#26E07F" stroke="#1c1d20" stroke-width="11" paint-order="stroke"/>
-  <circle cx="128" cy="126" r="19" fill="none" stroke="#0E7A43" stroke-width="7"/>
+  <!-- flat: purple tile, white shield, gold bolt, green TTL arc around the shield -->
+  <rect x="4" y="4" width="248" height="248" rx="56" fill="#7B3FE4"/>
+  <circle cx="128" cy="130" r="100" fill="none" stroke="#5A2BB0" stroke-width="14"/>
+  <path d="M128 30 A100 100 0 1 1 41 80" fill="none" stroke="#26E07F" stroke-width="14" stroke-linecap="round"/>
+  <path d="M128 52 L192 74 V120 C192 164 164 190 128 206 C92 190 64 164 64 120 V74 Z" fill="#FFFFFF"/>
+  <path d="M144 70 L98 138 H126 L112 188 L164 116 H134 Z" fill="#FFB12E"/>
 </svg>

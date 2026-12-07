@@ -1,11 +1,12 @@
 {
   "name": "token-saver",
   "displayName": "Token Saver",
-  "description": "Claude Code token saving: Cache Life Extender pings (40k-100k context), idle auto-compact (>100k), live session context and cost split, usage and savings dashboard.",
-  "version": "0.9.4",
+  "description": "Claude Code token saving: keep-alive pings for idle sessions (50k+ context), ping-then-compact (80k+), idle auto-compact (150k+), live session context and cost split, usage and savings dashboard.",
+  "version": "0.9.6",
   "publisher": "local",
   "icon": "media/icon.png",
   "license": "MIT",
+  "repository": { "type": "git", "url": "https://github.com/jamessitto/Token-Saver.git" },
   "engines": {
     "vscode": "^1.90.0"
   },
@@ -34,6 +35,10 @@
       {
         "command": "tokenSaver.compactNow",
         "title": "Token Saver: Compact current session now"
+      },
+      {
+        "command": "tokenSaver.restartVsCode",
+        "title": "Token Saver: Restart VS Code (fixes the debug port for pings)"
       },
       {
         "command": "tokenSaver.togglePause",

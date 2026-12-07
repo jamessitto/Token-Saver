@@ -212,6 +212,9 @@ test('end-of-answer marker: "no ping needed" skips, "keep warm" pings, quoted or
   assert.strictEqual(h.pings.length, 0); assert.ok(h.logs.some(l => l[0] === 'skip-marker'));
   h = await run([said(10, 60000, 'Next: you test it.\n⏳ Token Saver: keep warm — waiting for your test')]);
   assert.strictEqual(h.pings.length, 1);
+  const kw = harness(250000, { cfg: HYB }); kw.s.feed(JSON.stringify(said(10, 250000, 'Your call.\n\n⏳ Token Saver: keep warm — waiting on you')) + NL);
+  kw.at(225); await flush(); kw.at(255); await flush();
+  assert.ok(kw.notes.includes('compact-warn')); assert.strictEqual(kw.compacts.length, 1, 'keep warm in the auto-compact tier: rules apply');
   h = await run([said(10, 60000, 'The line `✅ Token Saver: no ping needed` is parsed by the extension.')]);
   assert.strictEqual(h.pings.length, 1, 'quoted in prose: not a marker');
   h = await run([said(10, 60000, '✅ Token Saver: no ping needed', 'tool_use'), { type: 'user', timestamp: iso(11), message: { content: [{ type: 'tool_result' }] } }, asst(12, 60000)]);
@@ -320,4 +323,19 @@ test('compaction credit stops where the uncompacted context hits the 400k auto-c
   assert.strictEqual(facts(rec, ev).nr, 1, '60k + 250k removed < 367k counts; 120k + 250k >= 367k stops');
   const old = ev.map(x => [x[0], x[1].replace('2026-12-04', '2026-11-20'), x[2], x[3]]);
   assert.strictEqual(facts({ boundary_ts: '2026-11-20T10:10:00Z', pre: 300000, post: 50000 }, old).nr, 3, 'no cap before 2026-12-03');
+});
+
+test('argv.json: debug port set to automatic, comments and other keys kept', () => {
+  const fs = require('fs'), os = require('os'), path = require('path'), { argvAutoPort } = require('../lib/actions');
+  const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ts-argv-')), 'argv.json');
+  const parse = t => JSON.parse(t.replace(/^\s*\/\/.*$/gm, ''));
+  fs.writeFileSync(f, '// keep me\n{\n\t"enable-crash-reporter": false,\n\t"remote-debugging-port": "9333"\n}\n');
+  assert.strictEqual(argvAutoPort(f), true);
+  let t = fs.readFileSync(f, 'utf8'); assert.ok(t.startsWith('// keep me')); assert.strictEqual(parse(t)['remote-debugging-port'], '0');
+  assert.strictEqual(argvAutoPort(f), false, 'already automatic: file untouched');
+  fs.writeFileSync(f, '{\n\t"enable-crash-reporter": false\n}\n');
+  argvAutoPort(f); t = parse(fs.readFileSync(f, 'utf8'));
+  assert.deepStrictEqual(t, { 'remote-debugging-port': '0', 'enable-crash-reporter': false });
+  fs.writeFileSync(f, '{}'); argvAutoPort(f); assert.deepStrictEqual(parse(fs.readFileSync(f, 'utf8')), { 'remote-debugging-port': '0' });
+  fs.rmSync(f); argvAutoPort(f); assert.deepStrictEqual(parse(fs.readFileSync(f, 'utf8')), { 'remote-debugging-port': '0' });
 });

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <!-- flat: purple tile, white shield, gold bolt, green TTL arc around the shield -->
+  <rect x="4" y="4" width="248" height="248" rx="56" fill="#7B3FE4"/>
+  <circle cx="128" cy="130" r="100" fill="none" stroke="#5A2BB0" stroke-width="14"/>
+  <path d="M128 30 A100 100 0 1 1 41 80" fill="none" stroke="#26E07F" stroke-width="14" stroke-linecap="round"/>
+  <path d="M128 52 L192 74 V120 C192 164 164 190 128 206 C92 190 64 164 64 120 V74 Z" fill="#FFFFFF"/>
+  <path d="M144 70 L98 138 H126 L112 188 L164 116 H134 Z" fill="#FFB12E"/>
+</svg>

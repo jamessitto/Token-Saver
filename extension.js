@@ -70,6 +70,9 @@ function activate(context) {
   const out = vscode.window.createOutputChannel('Token Saver');
   const logLine = m => out.appendLine(`${new Date().toISOString()} ${m}`);
   const cdpScript = context.asAbsolutePath(path.join('python', 'idle-compact-cdp.py'));
+  actions.setUserDataDir(path.resolve(context.globalStorageUri.fsPath, '..', '..', '..')); // <user data>/User/globalStorage/<ext>
+  try { if (actions.argvAutoPort(path.join(os.homedir(), '.vscode', 'argv.json'))) logLine('argv.json: "remote-debugging-port" set to "0" (automatic), applies at the next VS Code start'); }
+  catch (e) { logLine('argv.json ' + e); }
 
   // stale locks from earlier days
   try { for (const f of fs.readdirSync(LOCKS)) { const p = path.join(LOCKS, f); if (Date.now() - fs.statSync(p).mtimeMs > 864e5) fs.rmSync(p, { force: true }); } } catch { /* none yet */ }
@@ -167,13 +170,14 @@ function activate(context) {
   // Ping channel health: pings and /compact need VS Code's CDP port. Warn before a ping is due, not only when it fails:
   // once per outage in this window, and at most once an hour across windows (others get it over the bus).
   let cdpUp = null, cdpDownChecks = 0;
+  const restartVsCode = () => { logLine('restart VS Code (debug port)'); actions.restartVsCode(() => vscode.commands.executeCommand('workbench.action.quit')); };
   async function checkCdp() {
     const ok = await actions.cdpOk();
     if (ok !== cdpUp) logLine(`cdp ${ok ? 'up' : 'down'}`);
     cdpDownChecks = ok ? 0 : cdpDownChecks + 1;
     if (cdpDownChecks === 2 && cfg().enabled && lock(`cdpdown-${Math.floor(Date.now() / 3600e3)}`)) {
       const m = { warn: true, title: 'Token Saver', body: `pings and auto-compact cannot work: ${actions.PORT_FIX}`, buttons: [], at: Date.now() };
-      show(m, null);
+      vscode.window.showWarningMessage(`${m.title}: ${m.body}`, 'Restart VS Code').then(b => { if (b) restartVsCode(); });
       try { appendJsonl(BUS, Object.assign({ type: 'note', win: WIN, sid: null }, m)); } catch (e) { logLine('bus ' + e); }
       if (cfg().toasts) actions.toast(m.title, m.body);
     }
@@ -358,7 +362,7 @@ function activate(context) {
     const next = L.ended ? `✓ Session finished: ${L.ended.how} (${L.ended.why})` : L.paused ? 'Paused in this window'
       : `Next: **${{ ping: 'ping', hybrid: 'ping, then auto-compact', compact: 'auto-compact', finished: 'nothing (finished)' }[L.plan] || 'nothing'}**${L.nextAt ? ' at ' + clock(L.nextAt) : ''} · ${L.why || ''}`;
     const md = new vscode.MarkdownString(
-      `${icon} **${meaning}**\n\n**${(L.title || L.sid).slice(0, 80).replace(/[[\]|*_]/g, '')}**  \n${next}\n\n` +
+      `${icon} **${meaning}**${cdpUp === false ? ' [$(debug-restart) Restart VS Code](command:tokenSaver.restartVsCode)' : ''}\n\n**${(L.title || L.sid).slice(0, 80).replace(/[[\]|*_]/g, '')}**  \n${next}\n\n` +
       (L.ended ? '' : `${act('$(sync) Ping', 'ping')} · ${act('$(fold) Auto-compact', 'compact')} · ${act('$(check) Finished', 'finished')} · `) +
       `[$(comment-discussion) Open session](command:tokenSaver.openSession?${arg([L.sid])}) · [$(info) Details](command:tokenSaver.openDashboard?${arg([L.sid])}) · [$(graph) Dashboard](command:tokenSaver.openDashboard)\n\n---\n\n` +
       `${L.model || ''} · context **${fmtK(L.ctx)} / ${fmtK(L.window)} tokens (${used}%)** · ${fmtK(L.left)} left before auto-compact · ${left > 0 ? 'warm until ' + clock(L.warmUntil) : 'cache cold'}\n\n` +
@@ -462,6 +466,7 @@ function activate(context) {
 
   const reg = (id, fn) => context.subscriptions.push(vscode.commands.registerCommand('tokenSaver.' + id, fn));
   reg('openDashboard', openDashboard);
+  reg('restartVsCode', restartVsCode);
   reg('noticeCmd', (sid, cmd) => cmd === 'dismiss' ? closeNotice(sid) : runCmd(sid, cmd)); // links inside notices; dismiss closes the notice in every window, no action
   reg('plan', setPlan);
   reg('openSession', openSession);

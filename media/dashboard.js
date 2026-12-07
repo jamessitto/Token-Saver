@@ -275,7 +275,7 @@ function showTip(e, html) { tip.innerHTML = html; tip.style.display = 'block'; c
 const hideTip = () => { tip.style.display = 'none'; };
 
 // One chart of cost by token type per day / week / month (auto: week above 5 weeks, month above 5 months), stacked or lines.
-// Value = $ per column + a hatched "Savings" segment on top (column height = cost without Token Saver). Share = each type's % of that
+// Value = $ per column above $0 + a dotted "Savings" bar below $0 (avoided cost, 2026-12-07). Share = each type's % of that
 // column's cost. Below, a 0-100% strip with % savings and cache hit ratio (own chart: lines over stacked bars read as more token types).
 // Drawn at the real pixel width (no stretched text).
 const GROUPS = [['auto', 'Auto'], ['day', 'Day'], ['week', 'Week'], ['month', 'Month']];
@@ -322,29 +322,36 @@ const svOf = c => Math.max(0, c.sv);
 function barChart(cols, unit) {
   const share = st.show === 'share', lines = st.chart === 'lines', d = dims(), { W, L, R, T } = d, H = 220, B = 26, ph = H - T - B;
   const used = usedTypes(cols), spent = cols.reduce((s, c) => s + c.total, 0), saved = cols.reduce((s, c) => s + svOf(c), 0);
-  const ser = used.concat(!share && saved > 0 ? [SV] : []), val = (c, t) => t === 'sv' ? svOf(c) : c[t] || 0;
-  const tot = Math.max(...cols.map(c => c.total + svOf(c)), 0);
-  const max = lines && !share ? Math.max(...cols.flatMap(c => ser.map(([t]) => val(c, t))), 0) : tot;
-  const step = share ? 0.25 : niceStep(Math.max(max, 0.01) / 4), top = share ? 1 : Math.ceil(Math.max(max, 0.01) / step) * step;
-  const slot = d.pw / cols.length, bw = Math.max(1, Math.min(24, slot - 2)), y = v => T + ph - v / top * ph;
-  let svg = `<svg width="${W}" height="${H}" role="img" aria-label="${share ? 'Cost share, % savings and cache hit ratio' : 'Cost and savings'} per ${unit}">`;
-  for (let v = 0; v <= top + 1e-9; v += step) {
-    svg += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)" stroke-width="1"/>`;
-    svg += `<text x="${L - 8}" y="${y(v) + 4}" class="ax" text-anchor="end">${share ? Math.round(v * 100) + '%' : usdTick(+v.toFixed(6))}</text>`;
+  // Value view: savings are avoided cost, drawn below the $0 line (cost above, savings below, one axis)
+  const ser = used.concat(!share && saved > 0 ? [SV] : []), val = (c, t) => t === 'sv' ? -svOf(c) : c[t] || 0;
+  const max = Math.max(...cols.map(c => lines && !share ? Math.max(...used.map(([t]) => c[t] || 0)) : c.total), 0);
+  const low = share ? 0 : Math.max(...cols.map(svOf), 0);
+  const step = share ? 0.25 : niceStep(Math.max(max + low, 0.01) / 4), top = share ? 1 : Math.ceil(Math.max(max, 0.01) / step) * step;
+  const bot = low * 1.15; // just below the deepest saving: savings are small next to cost, a full negative tick would waste the plot
+  const slot = d.pw / cols.length, bw = Math.max(1, Math.min(24, slot - 2)), y = v => T + (top - v) / (top + bot) * ph;
+  let svg = `<svg width="${W}" height="${H}" role="img" aria-label="${share ? 'Cost share, % savings and cache hit ratio' : 'Cost above zero, savings below zero'} per ${unit}">`;
+  for (let v = -Math.floor(bot / step + 1e-9) * step; v <= top + 1e-9; v += step) {
+    const z = Math.abs(v) < 1e-9;
+    svg += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--${z && bot ? 'mut' : 'line'})" stroke-width="1"/>`;
+    svg += `<text x="${L - 8}" y="${y(v) + 4}" class="ax" text-anchor="end">${share ? Math.round(v * 100) + '%' : (v < -1e-9 ? '−' : '') + usdTick(+Math.abs(v).toFixed(6))}</text>`;
   }
   if (lines) svg += lineSet(cols, d, y, ser.map(([t, , col]) => [c => share ? (c.total ? c[t] / c.total : null) : val(c, t), col]));
   else cols.forEach((c, i) => {
-    const cx = L + slot * (i + 0.5), x = cx - bw / 2, segs = ser.filter(([t]) => val(c, t) > 0);
+    const cx = L + slot * (i + 0.5), x = cx - bw / 2, segs = used.filter(([t]) => (c[t] || 0) > 0);
     // each segment runs from its top down to the baseline, painted top-first so the lower ones cover the rest: no anti-aliasing seams
-    let top_ = T + ph;
-    const tops = segs.map(([t]) => (top_ -= (share ? c[t] / c.total : val(c, t) / top) * ph));
+    let acc = 0;
+    const tops = segs.map(([t]) => y(acc += share ? c[t] / c.total : c[t]));
     segs.map((s, j) => j).reverse().forEach(j => {
-      const hh = T + ph - tops[j];
+      const hh = y(0) - tops[j];
       if (hh >= 0.5) svg += j === segs.length - 1 ? `<path d="${colTop(x, tops[j], bw, hh, 4)}" fill="var(--${segs[j][2]})"/>` : `<rect x="${x}" y="${tops[j]}" width="${bw}" height="${hh}" fill="var(--${segs[j][2]})"/>`;
     });
-    // discreet dotted outline on the visible part of the Savings segment, to tell it apart from cost
-    const k = segs.findIndex(([t]) => t === 'sv'), sh = k < 0 ? 0 : (k ? tops[k - 1] : T + ph) - tops[k];
-    if (sh >= 2) svg += `<path d="${colTop(x + 0.5, tops[k] + 0.5, bw - 1, sh - 1, 4)}" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="1" stroke-dasharray="2 2"/>`;
+    // savings hang from the $0 line, rounded end down, with the dotted outline that tells avoided cost from spend
+    const sh = share ? 0 : y(-svOf(c)) - y(0);
+    if (sh >= 0.5) {
+      const flip = `transform="translate(0 ${2 * y(0) + sh}) scale(1 -1)"`; // colTop mirrored: rounded end at the bottom
+      svg += `<path d="${colTop(x, y(0), bw, sh, 4)}" ${flip} fill="var(--sv)"/>`;
+      if (sh >= 3) svg += `<path d="${colTop(x + 0.5, y(0) + 0.5, bw - 1, sh - 1, 4)}" ${flip} fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="1" stroke-dasharray="2 2"/>`;
+    }
   });
   svg += xAxis(cols, d, H) + '</svg>' + legend(ser);
   // ratio strip: same x slots and crosshair, own 0-100% axis, end value labelled at the last point

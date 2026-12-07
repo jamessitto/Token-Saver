@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <!-- 0.9.1 gold shield on purple, bolt inside a TTL ring, enlarged for small sizes -->
+  <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F3CF8A"/><stop offset="1" stop-color="#D49A3E"/></linearGradient></defs>
+  <rect x="4" y="4" width="248" height="248" rx="56" fill="#5B2DA8"/>
+  <path d="M128 22 L222 54 V118 C222 180 182 216 128 240 C74 216 34 180 34 118 V54 Z" fill="url(#g)"/>
+  <circle cx="128" cy="124" r="64" fill="#2A1450"/>
+  <path d="M128 66 A58 58 0 1 1 74 104" fill="none" stroke="#26E07F" stroke-width="12" stroke-linecap="round"/>
+  <path d="M142 80 L100 134 H126 L112 172 L158 114 H130 Z" fill="#26E07F" stroke-linejoin="round"/>
+</svg>

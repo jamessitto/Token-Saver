@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <!-- 0.9.0 orange shield on navy, with the 0.9.4 bolt-through-coin -->
+  <rect x="4" y="4" width="248" height="248" rx="56" fill="#16304d"/>
+  <path d="M128 26 L218 56 V118 C218 178 180 214 128 236 C76 214 38 178 38 118 V56 Z" fill="#F28A2E"/>
+  <path d="M196 12 L50 150 H118 L58 246 L206 104 H138 Z" fill="#FFFFFF" stroke="#16304d" stroke-width="11" stroke-linejoin="round" paint-order="stroke"/>
+  <circle cx="128" cy="126" r="33" fill="#26E07F" stroke="#16304d" stroke-width="11" paint-order="stroke"/>
+  <circle cx="128" cy="126" r="19" fill="none" stroke="#0E7A43" stroke-width="7"/>
+</svg>

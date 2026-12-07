@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <!-- coin-first: the green coin is the badge, purple shield minted on it, gold bolt on top -->
+  <rect x="4" y="4" width="248" height="248" rx="56" fill="#1c1d20"/>
+  <circle cx="128" cy="128" r="104" fill="#26E07F"/>
+  <circle cx="128" cy="128" r="88" fill="none" stroke="#0E7A43" stroke-width="8"/>
+  <path d="M128 58 L184 76 V118 C184 156 160 180 128 196 C96 180 72 156 72 118 V76 Z" fill="#A55CFF"/>
+  <path d="M142 70 L96 136 H124 L110 186 L162 116 H132 Z" fill="#FFB12E" stroke="#A55CFF" stroke-width="6" stroke-linejoin="round" paint-order="stroke"/>
+</svg>

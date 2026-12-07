@@ -1,6 +1,6 @@
 """Drive Claude Code chats in VS Code through the Chrome DevTools Protocol (no focus change).
 
-VS Code must run with "remote-debugging-port": "9333" in ~/.vscode/argv.json.
+VS Code must run with "remote-debugging-port" in ~/.vscode/argv.json ("0" = automatic); the extension passes the live port in IDLE_CDP_PORT.
 
 Usage:
   python idle-compact-cdp.py targets            list CDP targets

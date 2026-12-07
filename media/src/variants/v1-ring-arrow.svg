@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <!-- 0.7-0.8 ring+arrow revived with 0.9.4 palette: TTL ring, coin, down arrow = tokens saved -->
+  <rect x="4" y="4" width="248" height="248" rx="56" fill="#16302b"/>
+  <circle cx="128" cy="128" r="88" fill="none" stroke="#2a4a43" stroke-width="18"/>
+  <path d="M128 40 A88 88 0 1 1 52 84" fill="none" stroke="#26E07F" stroke-width="18" stroke-linecap="round"/>
+  <circle cx="58" cy="74" r="13" fill="#FFB12E"/>
+  <circle cx="128" cy="128" r="56" fill="#F2EFE6"/>
+  <path d="M128 92 V156 M100 132 L128 160 L156 132" fill="none" stroke="#0E7A43" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
